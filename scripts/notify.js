@@ -1,7 +1,7 @@
 /* Quét XAUUSD theo lịch (GitHub Actions) và gửi Telegram khi có setup đủ điều kiện.
    Dùng đúng lõi phân tích của trang web (assets/analyst-core.js). Biến môi trường:
    TG_BOT_TOKEN, TG_CHAT_ID  (bắt buộc để gửi; đặt trong GitHub Secrets)
-   MIN_SCORE (mặc định 55) · SYMBOLS (mặc định XAUUSD,BTCUSD) · MODE both|ict|pa · PRICE_OFFSET spot|none|số · SITE_URL
+   MIN_SCORE (mặc định 55) · SYMBOLS (mặc định XAUUSD) · MODE both|ict|pa · PRICE_OFFSET spot|none|số · SITE_URL
    STAGES (mặc định sweep,swing,retest,cancel,order; thêm plan để báo mọi lần đổi mốc chờ; off để tắt) – tin từng bước, xem scripts/stages.js
    DRY=1 chỉ in ra + ghi ảnh vào ./out, không gửi · TEST=1 gửi tin thử · FORCE=1 bỏ qua chống trùng
    SOURCE=mt5 (chạy trên máy qua local/telegram.js): MT5_URL, MT5_QUOTES, STATE_FILE, DEVICE_NAME · STANDBY=off tắt việc nhường cho máy MT5 */
@@ -20,18 +20,18 @@ let QUIET = new Map(), MUTE = false; // bot web: mã máy MT5 đang lo (mã → 
 
 /* ---- nạp lõi phân tích ---- */
 const win = { setTimeout, clearTimeout, setInterval, clearInterval, fetch, AbortController, WebSocket: typeof WebSocket !== 'undefined' ? WebSocket : undefined }; win.window = win; win.console = console; vm.createContext(win);
-['assets/engine.js', 'assets/deriv.js', 'assets/coinbase.js', 'assets/analyst-core.js', 'assets/analyst-models.js', 'live/signals.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), win, { filename: f }));
+['assets/engine.js', 'assets/deriv.js', 'assets/analyst-core.js', 'assets/analyst-models.js', 'live/signals.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), win, { filename: f }));
 const standby = require('./standby.js');
 const A = win.ICT.analyst, msg = require('./message.js')(A), steps = require('./stages.js')(A, win.ICT.signals);
 const STAGES = new Set((env.STAGES || 'sweep,swing,retest,cancel,order').toLowerCase().split(/[\s,]+/).filter(Boolean)); if (STAGES.has('off')) STAGES.clear();
 /* loại tin từng bước nào được gửi */
 const wanted = (e) => (e.type === 'retest' ? STAGES.has('retest') : e.type === 'nopa' ? STAGES.has('retest') && STAGES.has('cancel') : e.type === 'sweep' ? STAGES.has('sweep') : e.type === 'order' ? STAGES.has('order') : e.type === 'plan' ? STAGES.has('plan') || (STAGES.has('cancel') && (e.turned || !!e.broke)) : e.type === 'deeper' ? STAGES.has('plan') : STAGES.has('cancel'));
-const SYMBOLS = (env.SYMBOLS || 'XAUUSD,BTCUSD').split(/[\s,]+/).map((x) => x.toUpperCase()).filter((x) => A.SYMS[x]);
+const SYMBOLS = (env.SYMBOLS || 'XAUUSD').split(/[\s,]+/).map((x) => x.toUpperCase()).filter((x) => A.SYMS[x]);
 if (!SYMBOLS.length) SYMBOLS.push('XAUUSD');
 let f2 = (x) => (+x).toFixed(2); // số lẻ đổi theo mã đang xử lý
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
-/* ---- dữ liệu: vàng lấy từ Deriv (dự phòng PAXG trên Binance → Kraken); BTC từ Coinbase (dự phòng Binance → Kraken) ---- */
+/* ---- dữ liệu: vàng lấy từ Deriv (dự phòng PAXG trên Binance → Kraken) ---- */
 async function getJSON(url) { const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(url.split('/')[2] + ' HTTP ' + r.status); return r.json(); }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const TFMS = { '5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000 };
@@ -55,20 +55,13 @@ async function deriv(cfg) {
   for (let i = 0; i < 4; i++) { const last = r.m15[r.m15.length - 1]; if (r.open.m15 || !last || Date.now() - (last.t + 900000) > 120000) break; await pause(2000); r = await win.ICT.deriv.fetch(cfg.dsym, spec); }
   return { m15: r.m15, h1: r.h1, h4: r.h4, m5: r.m5, src: 'Deriv', feed: 'deriv' };
 }
-const useCb = (cfg) => cfg.feed === 'coinbase' && env.BTC_FEED !== 'binance' && env.SOURCE !== 'kraken';
-async function coinbase(cfg) {
-  const spec = { m15: 999, h1: 999, h4: 499, m5: 999 }; let r = await win.ICT.coinbase.fetch(cfg.cb, spec);
-  // quét ngay sau khi nến đóng: đợi nến kỳ mới xuất hiện (chắc rằng nến trước đã chốt), tối đa ~8 giây
-  for (let i = 0; i < 4; i++) { const last = r.m15[r.m15.length - 1]; if (r.open.m15 || !last || Date.now() - (last.t + 900000) > 120000) break; await pause(2000); r = await win.ICT.coinbase.fetch(cfg.cb, spec); }
-  return { m15: r.m15, h1: r.h1, h4: r.h4, m5: r.m5, src: 'Coinbase', feed: 'coinbase' };
-}
 async function mt5(cfg) {
   const info = await getJSON(MT5_URL + '/mt5/info'), s = info.symbols && info.symbols[cfg.id];
   if (!info.ok || !info.connected || !s) throw new Error('MT5 chưa sẵn sàng: ' + (info.error || 'chưa nối máy chủ sàn hoặc không có mã ' + cfg.id));
   const get = async (tf, n) => (await getJSON(MT5_URL + '/mt5/candles?sym=' + cfg.id + '&tf=' + tf + '&count=' + n)).closed.map((a) => ({ t: a[0], o: a[1], h: a[2], l: a[3], c: a[4] }));
   return { m15: await get('m15', 999), h1: await get('h1', 999), h4: await get('h4', 499), m5: await get('m5', 999), src: 'MT5 ' + s.name, feed: 'mt5', dec: s.digits };
 }
-const primaryOf = (cfg) => (LOCAL ? null : useDeriv(cfg) ? { feed: 'deriv', name: 'Deriv', fetch: deriv } : useCb(cfg) ? { feed: 'coinbase', name: 'Coinbase', fetch: coinbase } : null);
+const primaryOf = (cfg) => (LOCAL ? null : useDeriv(cfg) ? { feed: 'deriv', name: 'Deriv', fetch: deriv } : null);
 async function load(cfg) {
   const tries = LOCAL ? [() => mt5(cfg), () => mt5(cfg)] : env.SOURCE === 'kraken' ? [() => kraken(cfg.kr)] : (primaryOf(cfg) ? [() => primaryOf(cfg).fetch(cfg), () => primaryOf(cfg).fetch(cfg)] : []).concat([() => binance('https://data-api.binance.vision', cfg.bn), () => binance('https://api.binance.com', cfg.bn)], cfg.kr ? [() => kraken(cfg.kr)] : []); let err;
   for (const t of tries) { try { const d = await t(); if (d.m15.length >= 400 && d.h1.length >= 100 && d.h4.length >= 60) return d; err = new Error('Dữ liệu quá ít từ ' + d.src); } catch (e) { err = e; console.log('Nguồn lỗi:', e.message); } }
@@ -85,7 +78,6 @@ async function offsetOf(last) {
 async function liveOf(cfg, off, fallback, feed) {
   if (env.ASOF) return fallback;
   if (feed === 'mt5') return QUOTES[cfg.id] && QUOTES[cfg.id].bid > 0 ? QUOTES[cfg.id].bid : fallback;
-  if (feed === 'coinbase') { try { return await win.ICT.coinbase.price(cfg.cb); } catch (e) { return fallback; } }
   if (feed === 'deriv') { try { const r = await win.ICT.deriv.fetch(cfg.dsym, { m5: 2 }), x = r.open.m5 || r.m5[r.m5.length - 1]; return x ? x.c : fallback; } catch (e) { return fallback; } }
   try { const j = await getJSON('https://data-api.binance.vision/api/v3/ticker/price?symbol=' + cfg.bn); return +j.price > 0 ? +j.price + off : fallback; } catch (e) { return fallback; }
 }
@@ -210,10 +202,10 @@ async function scan(id, st) {
   console.log('[' + id + '] nguồn dữ liệu:', d.src, '· 15m', d.m15.length, '· 1H', d.h1.length, '· 4H', d.h4.length);
   if (env.ASOF) { const T = +env.ASOF, cut = (a, ms) => a.filter((x) => x.t + ms <= T); d.m15 = cut(d.m15, 900000); d.h1 = cut(d.h1, 3600000); d.h4 = cut(d.h4, 14400000); d.m5 = cut(d.m5 || [], 300000); console.log('Chế độ thử: dữ liệu cắt tại', new Date(T).toISOString()); }
   // vàng: báo một lần khi phải dùng giá dự phòng, và khi lấy lại được Deriv
-  const main = primaryOf(cfg), backup = !!main && d.feed !== main.feed, instead = id === 'XAUUSD' ? 'PAXG (dự phòng)' : 'Binance BTC/USDT (dự phòng)', srcName = LOCAL ? d.src : !main || !backup ? cfg.src : instead;
+  const main = primaryOf(cfg), backup = !!main && d.feed !== main.feed, instead = 'PAXG (dự phòng)', srcName = LOCAL ? d.src : !main || !backup ? cfg.src : instead;
   const view = LOCAL ? Object.assign({}, cfg, { dec: d.dec, src: d.src }) : cfg, feed = LOCAL ? 'mt5' : undefined; // cfg dùng cho tin và ảnh: số lẻ theo sàn
   const flag = id === 'XAUUSD' ? 'backup' : 'backup' + id; // mỗi mã một cờ để chỉ báo một lần khi đổi nguồn
-  if (backup && !st[flag]) { st[flag] = true; await say('⚠️ <b>Không lấy được giá ' + main.name + '</b>, tạm dùng ' + (id === 'XAUUSD' ? 'giá PAXG quy đổi cho vàng' : 'giá Binance BTC/USDT cho Bitcoin (cao hơn BTC/USD vài chục USD)')); } else if (!backup && main && st[flag]) { st[flag] = false; await say('✅ <b>Đã lấy lại giá ' + main.name + '</b>'); }
+  if (backup && !st[flag]) { st[flag] = true; await say('⚠️ <b>Không lấy được giá ' + main.name + '</b>, tạm dùng giá PAXG quy đổi cho vàng'); } else if (!backup && main && st[flag]) { st[flag] = false; await say('✅ <b>Đã lấy lại giá ' + main.name + '</b>'); }
   const off = id === 'XAUUSD' && d.feed !== 'deriv' && d.feed !== 'mt5' ? await offsetOf(d.m15[d.m15.length - 1].c) : 0, sh = (a) => (off ? a.map((x) => ({ t: x.t, o: x.o + off, h: x.h + off, l: x.l + off, c: x.c + off })) : a);
   const F = { m15: sh(d.m15), h1: sh(d.h1), h4: sh(d.h4) }, res = A.analyze(F, { mode: env.MODE || cfg.mode || 'both', minScore: MIN, sym: id, events: EV, at: env.ASOF ? +env.ASOF : Date.now(), news: env.NEWS !== 'off' });
   const job = (s, label) => ({ id, cfg: view, res, s, label, srcName, F: Object.assign({ m5: sh(d.m5 || []) }, F), opt: { mode: env.MODE || cfg.mode || 'both', minScore: MIN, sym: id, news: false } });
@@ -221,7 +213,7 @@ async function scan(id, st) {
   const ageMin = (Date.now() - res.now) / 60000; console.log('Nến 15m cuối đóng lúc', A.tm(res.now - 900000), '· cách đây', Math.round(ageMin), 'phút · chênh lệch giá', off);
   console.log('Bias:', res.bias ? res.bias.text : '–', '· setup:', res.setups.length, '· ghi chú:', res.notes.filter(Boolean).join(' | '));
   if (res.held && res.held.length) console.log('[' + id + '] giữ lại ' + res.held.length + ' setup vì đang quanh giờ tin mạnh: ' + res.held.map((x) => x.dir + ' ' + x.score).join(', '));
-  const out = { id, note: backup ? 'giá dự phòng ' + (id === 'XAUUSD' ? 'PAXG' : 'Binance') : '', price: res.price, dir: res.bias ? res.bias.dir : 0, ageMin, closed: !!res.closed, setups: res.setups.length, src: d.src, dec: view.dec };
+  const out = { id, note: backup ? 'giá dự phòng PAXG' : '', price: res.price, dir: res.bias ? res.bias.dir : 0, ageMin, closed: !!res.closed, setups: res.setups.length, src: d.src, dec: view.dec };
   if (TEST || REQ) { const label = 'ẢNH THỬ: setup đang theo dõi hoặc đã qua, không phải tín hiệu mới', demo = res.setups[0] || res.recent[0];
     if (demo) out.sample = job(demo, label); else { const base = job(null, label), p = pastDemo(base.F, base.opt); if (p) out.sample = Object.assign(base, { res: p.res, s: p.s, F: p.F }); } }
   if (ageMin > 45 && !FORCE) { console.log('Dữ liệu cũ hơn 45 phút (thị trường nghỉ hoặc nguồn chậm): bỏ qua.'); return out; }
@@ -265,7 +257,7 @@ async function main(st) {
   // bot web: máy MT5 còn báo sống (tin ghim mới) thì im lặng cho các mã máy đang lo; máy ngừng thì gửi thay
   if (!LOCAL && !DRY && env.STANDBY !== 'off') {
     try {
-      const p = await sb.read(), next = p && p.age < standby.FRESH ? p.symbols : [], lost = (st.quiet || []).filter((x) => next.indexOf(x) < 0);
+      const p = await sb.read(), next = p && p.age < standby.FRESH ? p.symbols : [], lost = (st.quiet || []).filter((x) => next.indexOf(x) < 0 && SYMBOLS.indexOf(x) >= 0);
       st.quiet = next; st.quietAt = p ? p.at : 0; st.paused = next.length ? p.paused : []; if (lost.length) await say(msg.takeover(lost, next.length > 0));
     } catch (e) { console.log('::warning::Không đọc được tin ghim của máy MT5: ' + e.message); }
     QUIET = new Map((st.quiet || []).map((x) => [x, (st.paused || []).indexOf(x) < 0 ? st.quietAt || 0 : 0])); // mã máy chưa có giá: không coi tín hiệu là đã gửi

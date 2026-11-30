@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PERIOD = {"m5": 300, "m15": 900, "h1": 3600, "h4": 14400, "d1": 86400}
-CANDIDATES = {"XAUUSD": ("XAUUSD", "GOLD"), "BTCUSD": ("BTCUSD",)}
+CANDIDATES = {"XAUUSD": ("XAUUSD", "GOLD")}
 # không phục vụ sw.js: bản chạy trên máy không lưu cache, tắt chương trình thì trang không tự mở lại bản cũ
 FILES = ("index.html", "manifest.webmanifest")
 FOLDERS = ("assets/", "live/", "icons/")
@@ -122,7 +122,7 @@ class Bridge:
         self.frames = {k: getattr(self.mt5, "TIMEFRAME_" + n) for k, n in (("m5", "M5"), ("m15", "M15"), ("h1", "H1"), ("h4", "H4"), ("d1", "D1"))}
         self.symbols = self.resolve()
         if not self.symbols:
-            self.error = "không thấy mã XAUUSD hay BTCUSD trong MT5"
+            self.error = "không thấy mã XAUUSD trong MT5"
             return False
         self.up, self.error = True, None
         log("Đã nối MT5. Mã dùng:", ", ".join("%s = %s" % (k, v["name"]) for k, v in self.symbols.items()))
@@ -402,7 +402,6 @@ def main():
     ap.add_argument("--open", action="store_true", help="mở trình duyệt vào trang ICT Live")
     ap.add_argument("--terminal", help="đường dẫn terminal64.exe nếu máy có nhiều bản MT5")
     ap.add_argument("--gold", help="tên mã vàng trong MT5 (ví dụ XAUUSDm)")
-    ap.add_argument("--btc", help="tên mã Bitcoin trong MT5")
     ap.add_argument("--offset", type=float, help="giờ máy chủ sàn đi trước UTC (bỏ trống: tự đo)")
     args = ap.parse_args()
     try:
@@ -411,7 +410,7 @@ def main():
         print("Chưa cài gói MetaTrader5. Chạy: python -m pip install MetaTrader5")
         return 1
     url = "http://127.0.0.1:%d/live/" % args.port
-    bridge = Bridge(mt5, args.terminal, {"XAUUSD": args.gold, "BTCUSD": args.btc}, args.offset)
+    bridge = Bridge(mt5, args.terminal, {"XAUUSD": args.gold}, args.offset)
     try:
         server = serve(bridge, args.port)
     except OSError:

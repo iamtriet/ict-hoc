@@ -116,7 +116,7 @@ module.exports = function (A) {
 
   /* chuyển qua lại giữa máy MT5 và bot web (scripts/standby.js) */
   /* running: máy vẫn báo sống (đang lo mã khác) nhưng không còn lo các mã này */
-  const takeover = (ids, running) => '☁️ <b>' + (running ? 'Máy MT5 vẫn chạy nhưng không có giá ' + ids.join(', ') : 'Máy MT5 không gửi tin quá 20 phút') + '</b>: bot web gửi thay cho ' + ids.join(', ') + ' (giá Deriv / Coinbase, lệch ít nhiều so với MT5). Lệnh máy đã gửi không được theo dõi tiếp ở đây.' + (running ? ' Máy tự nhận lại khi có giá mới.' : '');
+  const takeover = (ids, running) => '☁️ <b>' + (running ? 'Máy MT5 vẫn chạy nhưng không có giá ' + ids.join(', ') : 'Máy MT5 không gửi tin quá 20 phút') + '</b>: bot web gửi thay cho ' + ids.join(', ') + ' (giá Deriv, lệch ít nhiều so với MT5). Lệnh máy đã gửi không được theo dõi tiếp ở đây.' + (running ? ' Máy tự nhận lại khi có giá mới.' : '');
   const resumed = (ids, minutes, device) => { const who = device ? ' “' + esc(device) + '”' : ''; return minutes == null ? '🖥 <b>Bắt đầu gửi tin từ máy MT5' + who + '</b> cho ' + ids.join(', ') + ' (giá sàn của bạn). Bot web và máy khác im lặng khi máy này đang chạy.' : '🖥 <b>Máy MT5' + who + ' gửi tin trở lại</b> cho ' + ids.join(', ') + ' (sau khoảng ' + minutes + ' phút).'; };
 
   function session(x, rows, events) {

@@ -6,12 +6,11 @@
   const MS = { m15: 900000, h1: 3600000, h4: 14400000 };
   const KZ = [[120, 300, 'London'], [420, 600, 'New York AM'], [810, 960, 'New York PM']];
   /* cấu hình theo mã: bn = cặp Binance, kr = cặp Kraken (dự phòng), tv = mã TradingView, dec = số lẻ hiển thị.
-     minRisk / buf / cost: số tuyệt đối (vàng) hoặc tỷ lệ theo giá (mrp, bp, cp) cho crypto. closes = có nghỉ cuối tuần. */
+     minRisk / buf / cost: số tuyệt đối theo giá. closes = có nghỉ cuối tuần. */
   const SYMS = {
     XAUUSD: { id: 'XAUUSD', name: 'XAUUSD', label: 'Vàng', feed: 'deriv', dsym: 'frxXAUUSD', bn: 'PAXGUSDT', kr: 'PAXGUSD', tv: 'OANDA:XAUUSD', src: 'Deriv XAU/USD', dec: 2, minRisk: 2.0, buf: 0.25, cost: 0.4, unit: '/oz', closes: true, mode: 'both', bt: 'Trên giá Deriv 12/2025 – 11/2026, sau phí, cả hai quy tắc đều LỖ: ICT −19R (113 lệnh, thắng 27%), Price Action −9R (36 lệnh). Số cũ 09/2020 – 11/2026 (ICT +76R, Price Action −9R) đo trên PAXG, token vàng chạy cả cuối tuần: cùng 11 tháng đó PAXG cho ICT +13R nhưng đổi dấu khi giá chỉ lệch vài chục cent, nên đừng coi là lợi thế đã chứng minh.' },
-    BTCUSD: { id: 'BTCUSD', name: 'BTCUSD', label: 'Bitcoin', feed: 'coinbase', cb: 'BTC-USD', bn: 'BTCUSDT', kr: 'XBTUSD', tv: 'COINBASE:BTCUSD', src: 'Coinbase BTC/USD', dec: 1, mrp: 0.0006, bp: 0.00005, cp: 0.0005, unit: '', closes: false, mode: 'both', bt: 'Kiểm chứng 01/2019 – 11/2026 (đo trên giá Binance) sau phí: hai quy tắc này LỖ NẶNG với BTC (ICT −266R trên 1451 lệnh, Price Action −168R trên 574 lệnh, năm nào cũng lỗ; trước phí chỉ quanh hòa vốn). Đừng vào tiền theo tín hiệu ICT/PA của BTC.' },
   };
-  const resolveCfg = (id, price) => { const b = SYMS[id] || SYMS.XAUUSD, c = Object.assign({}, b); if (c.minRisk == null) { c.minRisk = price * b.mrp; c.buf = price * b.bp; c.cost = price * b.cp; } return c; };
+  const resolveCfg = (id, price) => { const b = SYMS[id] || SYMS.XAUUSD, c = Object.assign({}, b); return c; };
   let CFG = resolveCfg('XAUUSD', 3500);
   A.SYMS = SYMS; A.cfg = (id, price) => (CFG = resolveCfg(id, price));
 
@@ -367,10 +366,6 @@
       wait: { dep: 0.851, rat: 0.421, entry: [0.75, 1.72], sl: [0.64, 0.83], tp: [1.04, 2.59], conv: [11, 41] },
       swept: { rat: 0.425, entry: [0.46, 0.94], sl: [0.01, 0.04], tp: [0.79, 2.37], conv: [23, 48] },
       score: { align: [61, 73, 83], one: [58, 67, 78] } },
-    BTCUSD: { src: 'BTC MT5 2025–11/2026',
-      wait: { dep: 0.326, rat: 0.278, entry: [0.51, 1.06], sl: [0.25, 0.72], tp: [0.97, 2.22], conv: [12, 46] },
-      swept: { rat: 0.4, entry: [0.4, 0.84], sl: [0.01, 0.04], tp: [0.76, 2.07], conv: [25, 52] },
-      score: { align: [61, 73, 83], one: [57, 65, 75] } },
   };
   const FORM_DEF = { wait: { dep: 0.2, rat: 0.5 }, swept: { rat: 0.5 } };
   /* at = { t, p }: cú quét đã biết (nến mở lúc t quét qua mốc p), dùng khi bot theo một mốc đã báo trước */
@@ -416,7 +411,7 @@
     return out;
   };
   /* Đo 180 ngày trên giá MT5 (đến 26/11/2026) bằng scripts/stages.js: [% lần "đang retest" được báo sau đó ra lệnh, % lệnh Price Action có tin báo trước] */
-  A.RETEST = { XAUUSD: [10, 50], BTCUSD: [16, 66] };
+  A.RETEST = { XAUUSD: [10, 50] };
 
   /* ---------- Kiểm chứng trên dữ liệu gần đây (không nhìn tương lai) ---------- */
   A.backtest = function (F, opt, progress, done) {

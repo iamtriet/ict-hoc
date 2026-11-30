@@ -100,7 +100,7 @@ def test_bridge():
     fake = FakeMT5(start, ahead=2)
     b = srv.Bridge(fake)
     need(b.connect(), "phải nối được")
-    need({k: v["name"] for k, v in b.symbols.items()} == {"XAUUSD": "XAUUSDm", "BTCUSD": "BTCUSDm"}, "chọn sai mã: %s" % b.symbols)
+    need({k: v["name"] for k, v in b.symbols.items()} == {"XAUUSD": "XAUUSDm"}, "chọn sai mã: %s" % b.symbols)
     need(not b.info()["ok"], "chưa có tick mới thì chưa biết giờ máy chủ")
     q = srv.queue.Queue()
     b.clients.add(q)
@@ -181,8 +181,8 @@ def test_http():
         j = json.loads(body)
         need(code == 200 and len(j["closed"]) == 7 and j["open"], "candles")
         for tf in ("m5", "d1"):
-            need(get("/mt5/candles?sym=BTCUSD&tf=%s&count=3" % tf)[0] == 200, "thiếu nến " + tf)
-        need(get("/mt5/candles?sym=EURUSD&tf=h1")[0] == 400 and get("/mt5/candles?sym=XAUUSD&tf=d7")[0] == 400, "tham số sai phải bị từ chối")
+            need(get("/mt5/candles?sym=XAUUSD&tf=%s&count=3" % tf)[0] == 200, "thiếu nến " + tf)
+        need(get("/mt5/candles?sym=BTCUSD&tf=h1")[0] == 400 and get("/mt5/candles?sym=XAUUSD&tf=d7")[0] == 400, "tham số sai phải bị từ chối")
         for ok in ("/live/", "/live/app.js", "/assets/mt5.js", "/index.html", "/"):
             need(get(ok)[0] == 200, "phải phục vụ được " + ok)
         for bad in ("/.git/config", "/local/mt5_server.py", "/.claude/launch.json", "/scripts/notify.js", "/sw.js", "/assets/../.git/config", "/assets/%2e%2e/.git/config",

@@ -15,7 +15,7 @@ const win = { setTimeout, clearTimeout, console }; win.window = win; vm.createCo
 ['assets/engine.js', 'assets/analyst-core.js', 'assets/analyst-models.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), win, { filename: f }));
 const A = win.ICT.analyst, rows = (a) => a.map((k) => ({ t: k[0], o: k[1], h: k[2], l: k[3], c: k[4] }));
 const num = (x) => typeof x === 'number' && isFinite(x);
-const ids = Object.keys(A.SYMS); if (ids.join() !== 'XAUUSD,BTCUSD') console.log('ℹ mã đang có:', ids.join(', '));
+const ids = Object.keys(A.SYMS); if (ids.join() !== 'XAUUSD') console.log('ℹ mã đang có:', ids.join(', '));
 (async () => {
   for (const id of ids) {
     const fp = path.join(__dirname, 'fixtures', id + '.json'); if (!fs.existsSync(fp)) { fail('Thiếu dữ liệu mẫu ' + id); continue; }
@@ -198,7 +198,6 @@ const ids = Object.keys(A.SYMS); if (ids.join() !== 'XAUUSD,BTCUSD') console.log
   } catch (e) { fail('biểu đồ: ' + e.message); }
   // nguồn giá Deriv:ghép trang lịch sử, tách nến đang chạy, chốt nến khi sang kỳ mới (máy chủ giả, không cần mạng)
   try { await require('./deriv-test.js')(ROOT); ok('Nguồn giá Deriv: ghép trang, tách nến đang chạy và chốt nến đúng'); } catch (e) { fail('nguồn giá Deriv: ' + e.message); }
-  try { await require('./coinbase-test.js')(ROOT); ok('Nguồn giá Coinbase: ghép trang, ghép 4H và dựng nến từ lệnh khớp đúng'); } catch (e) { fail('nguồn giá Coinbase: ' + e.message); }
   // lịch tin: cửa sổ đứng ngoài đúng theo từng loại tin
   const fb = A.fallbackEvents(Date.UTC(2026, 10, 25)), has = (t, ti) => fb.some((e) => e.t === t && e.title === ti);
   if (!has(Date.UTC(2026, 11, 4, 13, 30), 'Non-Farm Employment Change') || !has(Date.UTC(2026, 11, 9, 19, 0), 'Federal Funds Rate')) fail('lịch dựng sẵn sai ngày NFP/FOMC');

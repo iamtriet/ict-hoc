@@ -88,7 +88,7 @@ module.exports = function (win, ROOT) {
   }
   /* chạy trên dữ liệu mẫu bằng lõi thật: không lỗi, tin hợp lệ */
   const rows = (a) => a.map((k) => ({ t: k[0], o: k[1], h: k[2], l: k[3], c: k[4] })), real = make(A, SG), count = {}; let limits = 0;
-  for (const id of ['XAUUSD', 'BTCUSD']) {
+  for (const id of ['XAUUSD']) {
     const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/fixtures', id + '.json'), 'utf8')), data = { m15: rows(d.m15), h1: rows(d.h1), h4: rows(d.h4) }, m = {}, bk = new Map();
     for (let k = 400; k >= 0; k--) {
       const r2 = SG.scanAt(data, data.m15[data.m15.length - 1 - k].t + M, { sym: id, events: [], news: false }, bk);

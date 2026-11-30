@@ -57,7 +57,7 @@ function run() {
     const done = (code) => { if (!running) return; running = false; lastEnd = Date.now(); if (code) log('Lượt ' + n + ' kết thúc với mã ' + code + ', vẫn tiếp tục'); if (queued) { const q = queued; queued = null; scan(q); } };
     c.on('exit', done); c.on('error', (er) => { log('Không chạy được notify.js:', er.message); done(1); });
   }
-  const due = (why) => { clearTimeout(timer); timer = setTimeout(() => scan(why), 1200); }; // đợi cả hai mã đóng nến rồi quét một lượt
+  const due = (why) => { clearTimeout(timer); timer = setTimeout(() => scan(why), 1200); }; // gộp các báo đóng nến đến sát nhau thành một lượt quét
 
   /* luồng giá trực tiếp của cầu nối (SSE): tick để biết bid / ask, nến 15m đóng để quét ngay */
   async function listen() {
