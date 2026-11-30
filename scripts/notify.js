@@ -266,15 +266,15 @@ async function main(st) {
   if (!LOCAL && !DRY && env.STANDBY !== 'off') {
     try {
       const p = await sb.read(), next = p && p.age < standby.FRESH ? p.symbols : [], lost = (st.quiet || []).filter((x) => next.indexOf(x) < 0);
-      st.quiet = next; st.quietAt = p ? p.at : 0; if (lost.length) await say(msg.takeover(lost));
+      st.quiet = next; st.quietAt = p ? p.at : 0; st.paused = next.length ? p.paused : []; if (lost.length) await say(msg.takeover(lost, next.length > 0));
     } catch (e) { console.log('::warning::Không đọc được tin ghim của máy MT5: ' + e.message); }
-    QUIET = new Map((st.quiet || []).map((x) => [x, st.quietAt || 0]));
+    QUIET = new Map((st.quiet || []).map((x) => [x, (st.paused || []).indexOf(x) < 0 ? st.quietAt || 0 : 0])); // mã máy chưa có giá: không coi tín hiệu là đã gửi
   }
   // máy MT5: máy khác đang gửi (tin ghim còn mới) thì đứng chờ, tự nhận khi máy đó ngừng
   let waiting = null;
   if (LOCAL && !DRY) {
     try { const p = await sb.read(); if (p && p.device && p.device !== DEVICE && p.age < standby.PEER) waiting = p; } catch (e) { console.log('::warning::Không đọc được tin ghim: ' + e.message); }
-    if (waiting) { QUIET = new Map(SYMBOLS.map((x) => [x, waiting.at])); st.beatAt = 0; console.log('Dự phòng: máy "' + waiting.device + '" đang gửi tin; máy này chờ, tự nhận khi máy đó ngừng quá ' + standby.PEER / 60 + ' phút.'); }
+    if (waiting) { QUIET = new Map(SYMBOLS.map((x) => [x, waiting.paused.indexOf(x) < 0 ? waiting.at : 0])); st.beatAt = 0; console.log('Dự phòng: máy "' + waiting.device + '" đang gửi tin; máy này chờ, tự nhận khi máy đó ngừng quá ' + standby.PEER / 60 + ' phút.'); }
   }
   MUTE = QUIET.size > 0; // tin chung (ngừng quét, báo sống, giờ phiên) do máy MT5 lo khi máy đang chạy
   if (!LOCAL && first && gap > 20) await say('⚠️ <b>Bot ngừng quét ~' + Math.round(gap) + ' phút</b> (từ ' + vn(now0 - gap * 60000) + '), đã chạy lại. Có thể lỡ setup trong khoảng đó.');
@@ -284,12 +284,13 @@ async function main(st) {
   const rs = []; let err = null;
   for (const id of SYMBOLS) { MUTE = QUIET.has(id); try { rs.push(await scan(id, st)); } catch (e) { err = err || e; console.log('::warning::[' + id + '] ' + (e && e.message ? e.message : e)); } finally { MUTE = false; } }
   const ok = rs.filter((r) => !r.fail);
-  // máy MT5: cập nhật tin ghim cho các mã đang lấy được giá (thị trường nghỉ vẫn tính là đang lo)
+  // máy MT5: cập nhật tin ghim cho các mã đang lấy được giá (vàng tạm nghỉ giao dịch vẫn tính là đang lo)
   if (LOCAL && !DRY && !waiting) {
-    const alive = ok.filter((r) => r.ageMin <= 45 || r.closed).map((r) => r.id);
+    const held = ok.filter((r) => { A.cfg(r.id, r.price); return standby.holds(r, A.SYMS[r.id].closes, A.closedAt, Date.now()); }); // A.closedAt xét theo mã vừa chọn
+    const alive = held.map((r) => r.id), paused = held.filter((r) => r.ageMin > standby.STALE).map((r) => r.id);
     if (alive.length) {
       try {
-        const away = st.beatAt ? Date.now() - st.beatAt : null; st.pin = st.pin || {}; await sb.beat(st.pin, alive, Date.now(), DEVICE);
+        const away = st.beatAt ? Date.now() - st.beatAt : null; st.pin = st.pin || {}; await sb.beat(st.pin, alive, Date.now(), DEVICE, paused);
         if (away == null || away > standby.FRESH * 1000) await say(msg.resumed(alive, away == null ? null : Math.round(away / 60000), DEVICE));
         st.beatAt = Date.now();
       } catch (e) { console.log('::warning::Không cập nhật được tin ghim: ' + e.message); }

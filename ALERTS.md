@@ -54,7 +54,8 @@ Cài tay trên máy đã có dự án:
 
 Cách chuyển qua lại:
 - Máy cập nhật một **tin ghim** "ICT-MT5 đang gửi tin" sau mỗi lượt quét (không kêu). Bot web đọc tin ghim: còn mới thì im lặng cho các mã đó.
-- Máy tắt, ngủ, mất mạng hoặc MT5 không có giá quá **20 phút**: bot web báo ☁️ rồi gửi thay. Bot web chỉ chạy lại theo nhịp của nó nên có thể trễ thêm vài phút.
+- Máy tắt, ngủ, mất mạng hoặc mất nối MT5 quá **20 phút**: bot web báo ☁️ rồi gửi thay. Bot web chỉ chạy lại theo nhịp của nó nên có thể trễ thêm vài phút.
+- Một mã không có nến mới: BTC quá 45 phút thì bot web gửi thay mã đó. Vàng có giờ nghỉ nên máy vẫn giữ khi nghỉ hằng ngày, cuối tuần và nghỉ sớm ngày lễ (tối đa **6 giờ** không có nến mới); quá mức đó bot web mới gửi thay và báo "Máy MT5 vẫn chạy nhưng không có giá XAUUSD". Ngày vàng nghỉ cả ngày (Giáng sinh, Năm mới, Thứ Sáu Tuần Thánh) máy giữ mã suốt ngày đó nên không có tin này; ngày lễ khác nghỉ lâu hơn 6 giờ vẫn có thể có. Đổi lại, nếu riêng giá vàng trên MT5 bị đứng khi thị trường đang mở thì cũng sau 6 giờ bot web mới thay.
 - Máy chạy lại: máy báo 🖥, bot web lại im lặng.
 - Đừng bỏ ghim tin đó hoặc ghim tin khác trong cuộc trò chuyện với bot; nếu lỡ, máy tự ghim lại ở lượt sau.
 - Quanh lúc chuyển, có thể có tin trùng hoặc tin từng bước bị lỡ. Lệnh limit còn hiệu lực mà máy chưa kịp gửi thì bot web gửi bù. Bên nào chỉ theo dõi tiếp (khớp / TP / SL) lệnh do chính nó gửi.
@@ -120,7 +121,7 @@ Khi một phiên (killzone) bắt đầu, bot gửi một tin ngắn: tên phiê
 
 ## Bitcoin (BTCUSD)
 
-Trang Phân tích có ô chọn mã XAUUSD / BTCUSD (BTC lấy từ Coinbase, giao dịch 24/7; các số kiểm chứng BTC đo trên Binance), và Telegram gửi cả hai mã theo mặc định (tin BTC có ghi tên mã). Lưu ý: kiểm chứng 01/2019 – 11/2026 cho thấy hai quy tắc ICT và Price Action **lỗ nặng với BTC** sau phí (ICT −266R, Price Action −168R), còn với vàng xem mục “Giới hạn cần biết”. Tín hiệu BTC gửi qua Telegram chỉ nên dùng để học. Muốn tắt tin BTC: đặt biến `SYMBOLS` = `XAUUSD`. Các “mô hình bổ sung” trên trang web không gửi Telegram.
+Trang Phân tích có ô chọn mã XAUUSD / BTCUSD (BTC lấy từ Coinbase, giao dịch 24/7; các số kiểm chứng BTC đo trên Binance), và Telegram gửi cả hai mã theo mặc định (tin BTC có ghi tên mã). Lưu ý: kiểm chứng 01/2019 – 11/2026 cho thấy hai quy tắc ICT và Price Action **lỗ nặng với BTC** sau phí (ICT −266R, Price Action −168R), còn với vàng xem mục “Giới hạn cần biết”. Tín hiệu BTC gửi qua Telegram chỉ nên dùng để học. Muốn tắt tin BTC: đặt biến `SYMBOLS` = `XAUUSD`.
 
 ## Kiểm tra tự động
 
